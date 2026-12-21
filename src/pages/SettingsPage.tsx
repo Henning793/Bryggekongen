@@ -105,7 +105,7 @@ export function SettingsPage() {
             <input type="file" accept="application/json" className="sr-only" onChange={(e) => importJson(e.target.files?.[0])} />
           </label>
         </section>
-        <div className="meta" style={{ textAlign: 'center' }}>Bryggekongen v1</div>
+        <div className="meta" style={{ textAlign: 'center' }}>Bryggekongen v1 · versjon {__BUILD__}</div>
       </main>
     </>
   );
