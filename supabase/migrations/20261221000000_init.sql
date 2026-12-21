@@ -67,3 +67,10 @@ create policy brews_all on public.brews
 
 -- Legg inn medlemmene (bytt til riktige adresser):
 -- insert into public.household_members (email) values ('far@example.com'), ('henning@example.com');
+
+-- Nyere Supabase-prosjekter gir ikke tilgang til nye tabeller automatisk.
+-- Innloggede brukere får tilgang her; radene beskyttes fortsatt av reglene over.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.beers, public.brews to authenticated;
+grant select on public.household_members to authenticated;
+grant execute on function public.is_member() to authenticated;
