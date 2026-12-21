@@ -33,7 +33,7 @@ Uten Supabase-variabler kjører appen bare lokalt i nettleseren.
    ```sql
    insert into public.household_members (email) values ('far@eksempel.no'), ('henning@eksempel.no');
    ```
-4. Under **Authentication → URL Configuration**: sett *Site URL* til adressen appen ligger på (f.eks. `https://henning793.github.io/Bryggekongen-/`).
+4. Under **Authentication → URL Configuration**: sett *Site URL* til adressen appen ligger på (f.eks. `https://henning793.github.io/bryggekongen/`).
 5. Under **Authentication → Sign In / Providers**: slå på e-post (magisk lenke). Andre som logger inn, får ikke se noe, fordi tilgang styres av `household_members`.
 6. Bildeimport: installer [Supabase CLI](https://supabase.com/docs/guides/cli), så:
    ```bash
