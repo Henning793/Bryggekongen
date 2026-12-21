@@ -41,7 +41,7 @@ export async function syncNow(): Promise<void> {
     await pull();
     set('synced');
   } catch (e) {
-    set('error', e instanceof Error ? e.message : String(e));
+    set('error', errorText(e));
   } finally {
     running = false;
     if (again) {
@@ -49,6 +49,15 @@ export async function syncNow(): Promise<void> {
       void syncNow();
     }
   }
+}
+
+function errorText(e: unknown): string {
+  if (e && typeof e === 'object') {
+    const o = e as { message?: string; code?: string; hint?: string };
+    const parts = [o.message, o.code && `(kode ${o.code})`, o.hint].filter(Boolean);
+    if (parts.length) return parts.join(' ');
+  }
+  return String(e);
 }
 
 async function push() {
