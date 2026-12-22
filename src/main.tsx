@@ -11,7 +11,21 @@ import { ComparePage } from './pages/ComparePage';
 import { ImportPage } from './pages/ImportPage';
 import { SettingsPage } from './pages/SettingsPage';
 
-registerSW({ immediate: true });
+// Ser etter ny versjon når appen åpnes, når den kommer fram fra bakgrunnen og hvert 15. minutt.
+// Finnes en ny versjon, installeres den og appen lastes inn på nytt av seg selv. Data ligger lagret og går ikke tapt.
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, reg) {
+    if (!reg) return;
+    const check = () => {
+      if (navigator.onLine) void reg.update().catch(() => {});
+    };
+    setInterval(check, 15 * 60_000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') check();
+    });
+  },
+});
 startSync();
 if (navigator.storage?.persist) void navigator.storage.persist();
 
