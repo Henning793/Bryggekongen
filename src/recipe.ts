@@ -73,6 +73,11 @@ export function mergedLog(r: Recipe, log: LogEntry[]): (StepDef & LogEntry)[] {
 }
 
 /** Nytt brygg som kopi av et tidligere: samme oppskrift, tom logg, målinger og vurderinger. */
+/** Eldste først: bryggedato, så nummer. Brygg uten dato kommer først. */
+export function byDate(a: Brew, b: Brew): number {
+  return (a.date || '').localeCompare(b.date || '') || a.number - b.number;
+}
+
 export function copyBrew(from: Brew, number: number): Brew {
   return {
     id: uid(),
@@ -103,7 +108,7 @@ export function newBrew(beerId: string, number: number, recipe: Recipe = emptyRe
 export function bestBrew(brews: Brew[]): Brew | null {
   if (!brews.length) return null;
   const score = (b: Brew) => (b.ratings.length ? Math.max(...b.ratings.map((r) => r.stars)) : 0);
-  return [...brews].sort((a, b) => score(b) - score(a) || b.number - a.number)[0];
+  return [...brews].sort((a, b) => score(b) - score(a) || byDate(b, a))[0];
 }
 
 export function topStars(b: Brew): number {

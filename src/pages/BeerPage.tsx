@@ -4,7 +4,7 @@ import { db, saveBeer, saveBrew } from '../db';
 import { TextField, TopBar } from '../components';
 import { brewAbv, learnedEfficiency } from '../calc';
 import { date, num, stars } from '../format';
-import { bestBrew, copyBrew, newBrew, topStars } from '../recipe';
+import { bestBrew, byDate, copyBrew, newBrew, topStars } from '../recipe';
 import type { Brew } from '../types';
 
 /** Kort beskrivelse av hva som er endret fra brygget det ble kopiert fra. */
@@ -31,7 +31,7 @@ export function BeerPage() {
   const { beerId = '' } = useParams();
   const nav = useNavigate();
   const beer = useLiveQuery(() => db.beers.get(beerId), [beerId]);
-  const brews = useLiveQuery(() => db.brews.where('beerId').equals(beerId).filter((b) => !b.deleted).sortBy('number'), [beerId]) ?? [];
+  const brews = useLiveQuery(() => db.brews.where('beerId').equals(beerId).filter((b) => !b.deleted).toArray().then((l) => l.sort(byDate)), [beerId]) ?? [];
 
   if (beer === undefined) return <TopBar title="Laster …" />;
   if (!beer || beer.deleted) return (<><TopBar title="Fant ikke ølet" /><main><Link to="/">Til forsiden</Link></main></>);

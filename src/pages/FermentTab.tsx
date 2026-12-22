@@ -15,6 +15,7 @@ const LABELS: [string, GravityKind][] = [
 ];
 
 export function reminders(b: Brew) {
+  if (!b.date) return []; // ukjent bryggedato gir ingen påminnelser
   const out = b.recipe.dryHops.map((d) => ({
     key: `dry-${d.day}-${d.name}`,
     date: addDays(b.date, d.day),

@@ -5,7 +5,7 @@ import { db, saveBeer } from '../db';
 import { Icon, ICONS, TopBar } from '../components';
 import { brewAbv } from '../calc';
 import { date, num, stars, uid } from '../format';
-import { topStars } from '../recipe';
+import { byDate, topStars } from '../recipe';
 
 export function HomePage() {
   const nav = useNavigate();
@@ -16,7 +16,7 @@ export function HomePage() {
   const needle = q.trim().toLowerCase();
   const rows = beers
     .map((beer) => {
-      const bs = brews.filter((b) => b.beerId === beer.id).sort((a, b) => a.number - b.number);
+      const bs = brews.filter((b) => b.beerId === beer.id).sort(byDate);
       const last = bs[bs.length - 1];
       const haystack = [beer.name, beer.style, ...bs.flatMap((b) => [...b.recipe.malts.map((m) => m.name), ...b.recipe.hops.map((h) => h.name), b.recipe.yeast])]
         .join(' ')

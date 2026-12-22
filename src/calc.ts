@@ -117,6 +117,7 @@ export function brewAbv(b: Brew): number | null {
 /** Datoen for dag N etter bryggedato (dag 0 = bryggedag). */
 export function addDays(isoDate: string, days: number): string {
   const d = new Date(isoDate + 'T12:00:00');
+  if (Number.isNaN(d.getTime())) return ''; // ukjent bryggedato
   d.setDate(d.getDate() + days);
   return d.toISOString().slice(0, 10);
 }
