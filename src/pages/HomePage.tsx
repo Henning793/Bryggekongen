@@ -48,7 +48,7 @@ export function HomePage() {
       <main>
         <div className="row">
           <Link to="/importer" className="btn outline grow">
-            <Icon d={ICONS.camera} size={18} /> Importer fra bilde
+            <Icon d={ICONS.camera} size={18} /> Importer oppskrift
           </Link>
           <button className="btn grow" onClick={addBeer}>
             + Ny øl

@@ -6,6 +6,7 @@ import { Icon, ICONS, TopBar, useSync } from '../components';
 import { supabase } from '../supabase';
 import { date, num, uid } from '../format';
 import { emptyRecipe, newBrew } from '../recipe';
+import { importKind, readPdf, shrinkImage, type ImportKind } from '../importFile';
 import type { Brew, GravityKind, LogEntry } from '../types';
 
 interface Parsed {
@@ -21,25 +22,13 @@ interface Parsed {
   footnotes: string[]; uncertain: string[];
 }
 
-/** Gjør bildet mindre (maks 2000 px) og returnerer base64 JPEG. */
-async function shrink(file: File): Promise<{ data: string; url: string }> {
-  const bmp = await createImageBitmap(file);
-  const s = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * s);
-  c.height = Math.round(bmp.height * s);
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-  const url = c.toDataURL('image/jpeg', 0.85);
-  return { data: url.split(',')[1], url };
-}
-
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 export function ImportPage() {
   const nav = useNavigate();
   const sync = useSync();
   const beers = useLiveQuery(() => db.beers.filter((b) => !b.deleted).toArray(), []) ?? [];
-  const [preview, setPreview] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ kind: ImportKind; name: string; url?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [p, setP] = useState<Parsed | null>(null);
@@ -50,11 +39,21 @@ export function ImportPage() {
     if (!file || !supabase) return;
     setError('');
     setP(null);
+    setPreview(null);
     setBusy(true);
     try {
-      const { data, url } = await shrink(file);
-      setPreview(url);
-      const { data: res, error: err } = await supabase.functions.invoke('import-notebook', { body: { image: data, mediaType: 'image/jpeg' } });
+      const kind = importKind(file);
+      if (!kind) throw new Error('Filtypen støttes ikke. Velg en PDF eller et bilde.');
+      let body: { image: string; mediaType: string } | { pdf: string };
+      if (kind === 'pdf') {
+        body = { pdf: await readPdf(file) };
+        setPreview({ kind, name: file.name });
+      } else {
+        const { data, url } = await shrinkImage(file);
+        body = { image: data, mediaType: 'image/jpeg' };
+        setPreview({ kind, name: file.name, url });
+      }
+      const { data: res, error: err } = await supabase.functions.invoke('import-notebook', { body });
       if (err) {
         let msg = err.message;
         try { msg = (await (err as { context?: Response }).context?.json())?.error ?? msg; } catch { /* behold melding */ }
@@ -83,6 +82,7 @@ export function ImportPage() {
     const number = p.brewNumber ?? (existing.length ? Math.max(...existing.map((b) => b.number)) + 1 : 1);
     const brewDate = isDate(p.date) ? p.date : new Date().toISOString().slice(0, 10);
     const base = emptyRecipe();
+    const source = preview?.kind === 'pdf' ? 'Importert fra PDF.' : 'Importert fra bilde.';
     const recipe = {
       ...base,
       batchLiters: p.batchLiters ?? base.batchLiters,
@@ -91,7 +91,7 @@ export function ImportPage() {
       mashTemp: p.mashTemp ?? base.mashTemp, mashMinutes: p.mashMinutes ?? base.mashMinutes,
       spargeTemp: p.spargeTemp ?? base.spargeTemp, spargeMinutes: p.spargeMinutes ?? base.spargeMinutes,
       boilMinutes: p.boilMinutes ?? base.boilMinutes, primingGramsPerLiter: p.primingGramsPerLiter ?? base.primingGramsPerLiter,
-      notes: [p.footnotes.length ? `Fotnoter: ${p.footnotes.join(' · ')}` : '', p.uncertain.length ? `Importert fra bilde. Sjekk: ${p.uncertain.join(', ')}` : 'Importert fra bilde.'].filter(Boolean).join('\n'),
+      notes: [p.footnotes.length ? `Fotnoter: ${p.footnotes.join(' · ')}` : '', p.uncertain.length ? `${source} Sjekk: ${p.uncertain.join(', ')}` : source].filter(Boolean).join('\n'),
     };
     const log: LogEntry[] = p.stepTimes
       .filter((s) => /^\d{1,2}:\d{2}$/.test(s.time))
@@ -110,25 +110,44 @@ export function ImportPage() {
     nav(`/brygg/${brew.id}?fane=oppskrift`, { replace: true });
   }
 
+  const picker = (label: string, icon: string, accept: string, opts: { camera?: boolean; primary?: boolean } = {}) => (
+    <label className={`btn big ${opts.primary ? '' : 'outline'}`} style={{ opacity: busy || !supabase ? 0.5 : 1 }}>
+      <Icon d={icon} />
+      {label}
+      <input
+        type="file"
+        accept={accept}
+        capture={opts.camera ? 'environment' : undefined}
+        className="sr-only"
+        disabled={busy || !supabase}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = ''; // samme fil skal kunne velges på nytt
+          pick(file);
+        }}
+      />
+    </label>
+  );
+
   const unsure = (field: string) => (p?.uncertain.some((u) => u.toLowerCase().includes(field.toLowerCase())) ? 'unsure' : 'card');
 
   return (
     <>
-      <TopBar title="Importer fra bilde" sub="Fra bryggeboka" />
+      <TopBar title="Importer oppskrift" sub="Fra bilde eller fil" />
       <main>
-        {!supabase && <div className="banner warn">Bildeimport krever at appen er koblet til Supabase. Se <Link to="/innstillinger">Innstillinger</Link>.</div>}
-        {supabase && sync.state === 'signed-out' && <div className="banner warn">Logg inn under <Link to="/innstillinger">Innstillinger</Link> for å bruke bildeimport.</div>}
+        {!supabase && <div className="banner warn">Import krever at appen er koblet til Supabase. Se <Link to="/innstillinger">Innstillinger</Link>.</div>}
+        {supabase && sync.state === 'signed-out' && <div className="banner warn">Logg inn under <Link to="/innstillinger">Innstillinger</Link> for å importere.</div>}
         {!p && (
           <>
             <div className="dropzone">
-              {preview ? <img src={preview} alt="Valgt side" /> : <Icon d={ICONS.camera} size={56} />}
-              {busy ? 'Claude leser siden … dette tar gjerne 20–60 sekunder.' : 'Ta bilde av én side i bryggeboka. Claude leser den og fyller ut oppskriften. Du ser over før det lagres.'}
+              {preview?.url ? <img src={preview.url} alt="Valgt side" /> : <Icon d={preview ? ICONS.file : ICONS.camera} size={56} />}
+              {preview?.kind === 'pdf' && <b style={{ overflowWrap: 'anywhere' }}>{preview.name}</b>}
+              {busy ? 'Claude leser oppskriften … dette tar gjerne 20–60 sekunder.' : 'Velg et bilde av én side i bryggeboka, eller en PDF med én oppskrift. Claude leser den og fyller ut oppskriften. Du ser over før det lagres.'}
             </div>
-            <label className="btn big" style={{ opacity: busy || !supabase ? 0.5 : 1 }}>
-              {busy ? 'Leser …' : preview ? 'Ta nytt bilde' : 'Ta bilde eller velg fil'}
-              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy || !supabase} onChange={(e) => pick(e.target.files?.[0])} />
-            </label>
-            {!navigator.onLine && <div className="banner warn">Bildeimport krever nett.</div>}
+            {picker('Ta bilde', ICONS.camera, 'image/*', { camera: true, primary: true })}
+            {picker('Velg fra bildebibliotek', ICONS.image, 'image/*')}
+            {picker('Last opp fil (PDF)', ICONS.file, 'application/pdf,.pdf')}
+            {!navigator.onLine && <div className="banner warn">Import krever nett.</div>}
           </>
         )}
         {error && <div className="banner err">{error}</div>}
