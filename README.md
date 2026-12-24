@@ -11,7 +11,7 @@ Bryggebok for allkornbrygging, laget som en mobil webapp (PWA) for Android. Den 
 - **Gjæring:** tabell med OG, SG og FG, påminnelser om tørrhumling og tapping (kan legges i telefonens kalender), og primingkalkulator.
 - **Vurdering:** 1–5 stjerner og fritekst, flere ganger per brygg.
 - **Sammenligning:** to brygg side om side, med endrede verdier markert.
-- **Bildeimport:** ta bilde av en side i bryggeboka, så fyller Claude ut oppskriften og du retter før lagring.
+- **Import:** ta bilde av en side i bryggeboka, velg et bilde fra biblioteket eller last opp en PDF, så fyller Claude ut oppskriften og du retter før lagring.
 - **Offline først:** alt lagres i telefonen og synkes til Supabase når det er nett. Sikkerhetskopi som fil under Innstillinger.
 
 ## Utvikling
